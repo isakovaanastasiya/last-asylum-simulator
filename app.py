@@ -3,7 +3,6 @@ import pandas as pd
 import numpy as np
 import random
 import itertools
-import matplotlib.pyplot as plt
 from collections import defaultdict
 
 st.set_page_config(page_title="🏰 Полигон Last Asylum", layout="wide")
@@ -341,16 +340,35 @@ with tab2:
 
         st.markdown("### 🎯 Матрица 'кто кого бил' (суммарный урон)")
         st.markdown("Строки — кто бил, столбцы — кого бил. Чем темнее — тем больше урона.")
-        fig, ax = plt.subplots(figsize=(10, 8))
-        im = ax.imshow(mat.values, cmap='Blues', aspect='auto')
-        ax.set_xticks(range(len(mat.columns))); ax.set_xticklabels(mat.columns, rotation=45, ha='right')
-        ax.set_yticks(range(len(mat.index))); ax.set_yticklabels(mat.index)
-        for i in range(len(mat.index)):
-            for j in range(len(mat.columns)):
-                v = mat.values[i,j]
+        
+        target_data = []
+        for attacker in mat.index:
+            for target in mat.columns:
+                v = mat.loc[attacker, target]
                 if v > 0:
-                    ax.text(j, i, f"{int(v)}", ha="center", va="center",
-                            color="white" if v > mat.values.max()*0.5 else "black", fontsize=8)
-        plt.colorbar(im, ax=ax, label='Суммарный урон')
-        plt.title("Кто кого бил")
-        st.pyplot(fig)
+                    target_data.append({"Атакующий": attacker, "Цель": target, "Урон": int(v)})
+        
+        if target_data:
+            target_df = pd.DataFrame(target_data)
+            max_dmg = target_df["Урон"].max()
+            chart2 = alt.Chart(target_df).mark_rect().encode(
+                x=alt.X("Атакующий:O", title=""),
+                y=alt.Y("Цель:O", title=""),
+                color=alt.Color("Урон:Q", scale=alt.Scale(scheme="blues"),
+                               legend=alt.Legend(title="Суммарный урон")),
+                tooltip=["Атакующий", "Цель", "Урон"]
+            ).properties(width=500, height=400, title="Кто кого бил")
+            
+            text2 = alt.Chart(target_df).mark_text(fontSize=9).encode(
+                x="Атакующий:O",
+                y="Цель:O",
+                text=alt.Text("Урон:Q", format="d"),
+                color=alt.condition(
+                    alt.datum.Урон > max_dmg * 0.5,
+                    alt.value("white"),
+                    alt.value("black")
+                )
+            )
+            st.altair_chart(chart2 + text2, use_container_width=True)
+        else:
+            st.info("Недостаточно данных для матрицы")
